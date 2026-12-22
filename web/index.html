@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VNA Lab v1.0.0 — NanoVNA V2 Companion</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand" id="brandHome" title="Back to Home">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span class="brand-name">VNA Lab</span>
+    <span class="brand-ver">v1.0.0</span>
+  </div>
+
+  <div class="pill" id="devicePill" title="Connected NanoVNA V2">
+    <span class="dot" id="devDot"></span>
+    <span id="deviceText">Searching for VNA…</span>
+  </div>
+
+  <button type="button" class="pill pill-btn" id="calPill" title="Open SOL Calibration Wizard">
+    <span class="dot" id="calDot"></span>
+    <span id="calPillText">Uncalibrated</span>
+  </button>
+
+  <div class="pill pill-warn hidden" id="uncalBanner" title="Passive antennas cannot have S11 &gt; 0 dB. Run Master SOL Calibration.">
+    <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2.5 19.5a1 1 0 0 0 .87 1.5h17.26a1 1 0 0 0 .87-1.5L12 3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
+    <span>S11 &gt; 0 dB · Calibrate</span>
+  </div>
+
+  <div class="spacer"></div>
+
+  <button type="button" class="btn" id="btnManual" title="Open VNA Lab Manual &amp; Cheat Sheets (F1 / ?)">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2-2.5 3.7"/><circle cx="12" cy="17.2" r="0.8" fill="currentColor" stroke="none"/></svg>
+    <span>Manual</span>
+  </button>
+  <button type="button" class="btn btn-icon" id="btnAudio" title="Audio tuning chime when S11 drops below -10 / -15 dB">
+    <span id="audioIcon"></span>
+  </button>
+  <button type="button" class="btn" id="btnLCD" title="Capture live NanoVNA LCD display (0xEE)">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M6 13l3-3 2.5 2 3.5-4 3 3"/></svg>
+    <span>LCD</span>
+  </button>
+  <button type="button" class="btn" id="btnConnect" title="Re-scan USB ports">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.5 4.5L21 15"/><path d="M21 20v-5h-5"/></svg>
+    <span>Reconnect</span>
+  </button>
+  <button type="button" class="btn" id="btnCal" title="Guided Calibration Wizard (C)">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v5.2L5.2 17a2.2 2.2 0 0 0 1.9 3.3h9.8a2.2 2.2 0 0 0 1.9-3.3L14 8.2V3"/><path d="M7.5 14.5h9"/></svg>
+    <span>Calibrate</span>
+  </button>
+  <button type="button" class="btn" id="btnLive" title="Continuous live sweeps (L)">
+    <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+    <span>Live</span>
+  </button>
+  <button type="button" class="btn btn-primary" id="btnSweep" title="Run sweep for current screen (Space)">Sweep</button>
+  <button type="button" class="btn btn-danger hidden" id="btnCancel" title="Cancel sweep (Esc)">Cancel</button>
+</header>
+
+<div class="progress-rail">
+  <div class="progress-fill" id="progressFill"></div>
+</div>
+
+<!-- Minimized corner sweep pill (shown when user clicks "Watch on Graph" in #sweepModal) -->
+<div class="sweep-toast hidden" id="sweepToast">
+  <div class="st-top">
+    <span class="st-spin" aria-hidden="true"></span>
+    <b id="stProg">Sweeping…</b>
+  </div>
+  <div class="st-tip" id="stTip">S11 ≤ −10 dB means 90%+ of RF energy radiates cleanly.</div>
+</div>
+
+<nav class="tabbar" role="tablist" aria-label="Workspace views">
+  <button type="button" class="tab active" data-tab="home" role="tab" aria-selected="true">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+    <span>Home</span>
+  </button>
+  <button type="button" class="tab" data-tab="test" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V8"/><path d="M8 20h8"/><circle cx="12" cy="6" r="2"/><path d="M7.5 10.5a6.5 6.5 0 0 1 0-9"/><path d="M16.5 10.5a6.5 6.5 0 0 0 0-9"/></svg>
+    <span>Antenna Test</span>
+  </button>
+  <button type="button" class="tab" data-tab="scan" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><path d="M7.5 11h2l1.5-3 2 6 1.5-3h2"/></svg>
+    <span>Full Scan</span>
+  </button>
+  <button type="button" class="tab" data-tab="tune" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+    <span>Tune &amp; Smith</span>
+  </button>
+  <button type="button" class="tab" data-tab="tools" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 16h5l2.5-9 3.5 13 2.5-7H22"/><path d="M2 10h6" stroke-dasharray="2 2.5"/><circle cx="18" cy="6" r="1.6"/></svg>
+    <span>TDR &amp; S21</span>
+  </button>
+  <button type="button" class="tab" data-tab="qc" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="M8.5 13.5l2.3 2.3 4.7-5"/></svg>
+    <span>Batch QC</span>
+  </button>
+  <button type="button" class="tab" data-tab="compare" role="tab" aria-selected="false">
+    <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>
+    <span>Compare &amp; Export</span>
+    <span class="tab-badge hidden" id="snapBadge">0</span>
+  </button>
+  <div class="spacer"></div>
+  <div class="tab-actions">
+    <button type="button" class="btn btn-sm" id="btnSnapshot" title="Save active trace into Compare (S)">+ Snapshot</button>
+    <span class="kbd-hint"><kbd>Space</kbd> Sweep · <kbd>L</kbd> Live · <kbd>C</kbd> Cal</span>
+  </div>
+</nav>
+
+<main class="workspace">
+
+  <!-- TAB 0: HOME (Ubiquiti UniFi RF Workbench Bento) -->
+  <section class="view active" id="view-home" data-view="home">
+
+    <!-- Compact Instrument Telemetry Bar -->
+    <div class="hw-bar card">
+      <div class="hw-seg">
+        <span class="hw-icon">
+          <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+        </span>
+        <div>
+          <div class="hw-k">Connected Instrument</div>
+          <div class="hw-v" id="homeDevName">Searching USB…</div>
+          <div class="hw-s num" id="homeDevSub">NanoVNA V2 / S-A-A-2</div>
+        </div>
+      </div>
+      <div class="hw-div"></div>
+      <div class="hw-seg">
+        <span class="hw-icon hw-icon-ok">
+          <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v5.2L5.2 17a2.2 2.2 0 0 0 1.9 3.3h9.8a2.2 2.2 0 0 0 1.9-3.3L14 8.2V3"/><path d="M7.5 14.5h9"/></svg>
+        </span>
+        <div>
+          <div class="hw-k">Active Calibration</div>
+          <div class="hw-v" id="homeCalTitle">Checking…</div>
+          <div class="hw-s" id="homeCalSub">—</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="hw-actions">
+        <button type="button" class="btn btn-sm" id="homeFpBtn">Fingerprints</button>
+        <button type="button" class="btn btn-sm" id="homeLcdBtn">Live LCD</button>
+        <button type="button" class="btn btn-sm" id="homeCalCheckBtn">Check 50 Ω</button>
+        <button type="button" class="btn btn-sm" id="homeCalQuickBtn">SOL Wizard</button>
+        <button type="button" class="help-q" data-help="cal_health" title="Help: Calibration &amp; Health Check">?</button>
+      </div>
+    </div>
+
+    <!-- Swapped/new VNA or missing cal alert -->
+    <div class="cal-alert hidden" id="calMismatchBanner">
+      <div class="ca-icon">
+        <svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L2.5 19.5a1 1 0 0 0 .87 1.5h17.26a1 1 0 0 0 .87-1.5L12 3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
+      </div>
+      <div class="ca-copy">
+        <b id="calMismatchTitle">No calibration saved for this VNA yet</b>
+        <span id="calMismatchMsg">Run a 1-minute Master Calibration so every band reads accurately.</span>
+      </div>
+      <div class="ca-actions">
+        <button type="button" class="btn btn-sm hidden" id="btnTrustCal">Bind Existing Profile</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnStartMasterCal">Run Master Cal</button>
+      </div>
+    </div>
+
+    <!-- Primary Bento Row: Auto-Identify Hero + Quick Bench Launch -->
+    <div class="home-bento">
+      <div class="card mystery-hero" id="homeMysteryCard">
+        <div class="mh-bg" aria-hidden="true">
+          <svg viewBox="0 0 380 150" fill="none">
+            <path class="mh-wave" d="M0 98 C45 98, 60 95, 82 95 C100 95, 110 34, 126 34 C142 34, 152 96, 178 96 C206 96, 224 44, 240 44 C256 44, 268 95, 298 95 C322 95, 336 62, 352 62 C366 62, 374 92, 380 92" stroke="#006FFF" stroke-width="2" stroke-opacity="0.24"/>
+            <path d="M0 112 L380 112" stroke="#0D9E62" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.35"/>
+          </svg>
+        </div>
+        <div class="mh-top">
+          <span class="spec-tag">0.5 MHz – 4.4 GHz · 420 pts</span>
+          <span class="spec-tag spec-tag-live">Auto-Classifier</span>
+          <button type="button" class="help-q" data-help="mystery" title="Help: Auto-Identify &amp; Fingerprints">?</button>
+        </div>
+        <h1>Identify &amp; Grade Any Antenna</h1>
+        <p>Full-spectrum sweep detects resonance dips, classifies LTE / LoRa / Wi-Fi / GNSS bands, and highlights pass/fail margins in one glance.</p>
+        <div class="mh-ft">
+          <button type="button" class="btn btn-primary" id="btnHomeMystery">
+            <span>Run Auto-Identify</span>
+            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+          <span class="mh-note">Shows summary popup when complete</span>
+        </div>
+      </div>
+
+      <div class="card quick-bench">
+        <div class="qb-hd">
+          <span class="card-title">Quick Band Launch <button type="button" class="help-q" data-help="home" title="Help: Quick Band Launch">?</button></span>
+          <span class="card-meta">Jump to band</span>
+        </div>
+        <div class="quick-grid" id="homeQuickGrid"></div>
+      </div>
+    </div>
+
+    <!-- Symmetric 4-Card Band Studio Grid -->
+    <div class="sec-hd">
+      <span>Antenna Band Studios <button type="button" class="help-q" data-help="antenna_test" title="Help: Band Studios">?</button></span>
+      <small>Auto-colored S11 thresholds (≤ −10 dB green · −6..−10 dB amber &gt; −6 dB red)</small>
+    </div>
+    <div class="mode-cards" id="homeModeGrid"></div>
+
+    <!-- Workbench Dock: 6 symmetric tiles -->
+    <div class="sec-hd">
+      <span>Workbench Tools</span>
+    </div>
+    <div class="tool-cards">
+      <button type="button" class="tool-tile" data-go-tab="scan">
+        <span class="tt-ico tt-sky"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/><path d="M7.5 11h2l1.5-3 2 6 1.5-3h2"/></svg></span>
+        <div class="tt-body"><b>Full Spectrum Explorer</b><span>0.5 MHz – 4.4 GHz + drag-to-zoom</span></div>
+        <kbd>Space</kbd>
+      </button>
+      <button type="button" class="tool-tile" data-go-tab="tune">
+        <span class="tt-ico tt-indigo"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></span>
+        <div class="tt-body"><b>Live Tune &amp; Smith</b><span>Smith chart, R+jX &amp; Pi/L Match Sim</span></div>
+        <kbd>L</kbd>
+      </button>
+      <button type="button" class="tool-tile" data-go-tab="tools">
+        <span class="tt-ico tt-rose"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16h5l2.5-9 3.5 13 2.5-7H22"/><path d="M2 10h6" stroke-dasharray="2 2.5"/><circle cx="18" cy="6" r="1.6"/></svg></span>
+        <div class="tt-body"><b>TDR &amp; Port 2 S21</b><span>Distance-to-fault + filters &amp; attenuators</span></div>
+      </button>
+      <button type="button" class="tool-tile" data-go-tab="qc">
+        <span class="tt-ico tt-teal"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="M8.5 13.5l2.3 2.3 4.7-5"/></svg></span>
+        <div class="tt-body"><b>Batch Antenna QC</b><span>Pass/fail screener, yield log &amp; CSV</span></div>
+      </button>
+      <button type="button" class="tool-tile" id="homeCalBtn">
+        <span class="tt-ico tt-emerald"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v5.2L5.2 17a2.2 2.2 0 0 0 1.9 3.3h9.8a2.2 2.2 0 0 0 1.9-3.3L14 8.2V3"/><path d="M7.5 14.5h9"/></svg></span>
+        <div class="tt-body"><b>Master Calibration</b><span>1-process SOL across all bands</span></div>
+        <kbd>C</kbd>
+      </button>
+      <button type="button" class="tool-tile" data-go-tab="compare">
+        <span class="tt-ico tt-amber"><svg class="ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg></span>
+        <div class="tt-body"><b>Compare &amp; Export</b><span>Overlay traces, Touchstone, PNG</span></div>
+        <kbd>S</kbd>
+      </button>
+    </div>
+  </section>
+
+  <!-- TAB 1: ANTENNA TEST STUDIO -->
+  <section class="view" id="view-test" data-view="test">
+    <div class="test-bar card">
+      <div class="mode-pills" id="testModePills"></div>
+      <div class="bar-sep"></div>
+      <div class="sub-pills" id="testSubPills"></div>
+      <div class="spacer"></div>
+      <label class="inline-avg" title="Hardware sweep averaging on NanoVNA V2">Avg
+        <select id="testAvg" class="avg-sel">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <label class="inline-avg" title="Complex adaptive denoising above 1.5 GHz &amp; Live Kalman">Denoise
+        <select id="testDenoise" class="avg-sel">
+          <option value="auto">Auto</option>
+          <option value="strong">Strong</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <button type="button" class="help-q" data-help="denoise" title="Help: Complex Adaptive Denoising">?</button>
+      <button type="button" class="btn btn-sm" id="btnTeachFp" title="Save this antenna signature to Fingerprint Library">Teach Antenna</button>
+      <button type="button" class="btn btn-sm" id="btnTestPinRef" title="Pin current trace as baseline reference">Pin Ref</button>
+      <button type="button" class="btn btn-sm hidden" id="btnTestClearRef" title="Remove pinned reference">Clear Ref</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnTestRun">Run Test</button>
+      <button type="button" class="help-q" data-help="antenna_test" title="Help: Antenna Test Studio">?</button>
+    </div>
+
+    <div class="dummy-warn hidden" id="dummyWarnBanner">
+      <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 19.5a1 1 0 0 0 .87 1.5h17.26a1 1 0 0 0 .87-1.5L12 3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg>
+      <span id="dummyWarnText">Suspicious resistive/lossy load detected.</span>
+      <button type="button" class="help-q" data-help="dummy_detect" title="Help: Dummy-Load Detector">?</button>
+    </div>
+
+    <div class="verdict-banner card" id="testVerdictCard">
+      <div class="vb-badge" id="vbBadge">READY</div>
+      <div class="vb-copy">
+        <b id="vbTitle">Choose a band or click Run Test</b>
+        <span id="vbText">Colored zones and thresholded S11 trace show antenna performance at a glance.</span>
+      </div>
+      <span class="fp-strip hidden" id="fpMatchStrip"></span>
+      <span class="vb-chip hidden" id="vbGuideChip"></span>
+      <button type="button" class="btn btn-sm hidden" id="vbActionBtn"></button>
+    </div>
+
+    <div class="card chart-card tall">
+      <div class="card-hd">
+        <div class="hd-left">
+          <span class="card-title" id="testChartTitle">Antenna Band Response (S11)</span>
+          <span class="card-meta" id="testMeta">—</span>
+        </div>
+        <div class="hd-btns">
+          <span class="card-meta">Drag graph to zoom into Tune</span>
+          <button type="button" class="btn btn-xs" id="btnTestCopy">Copy Image</button>
+          <button type="button" class="btn btn-xs" id="btnTestSave">Save PNG…</button>
+        </div>
+      </div>
+      <div class="marker-hud">
+        <div class="hud-cell"><span>Freq</span><b class="num" id="tbFreq">—</b></div>
+        <div class="hud-cell"><span>S11</span><b class="num" id="tbS11">—</b></div>
+        <div class="hud-cell"><span>VSWR</span><b class="num" id="tbVSWR">—</b></div>
+        <div class="hud-cell"><span>Radiated</span><b class="num" id="tbRad">—</b></div>
+        <div class="hud-cell"><span>Range</span><b class="num" id="tbRange">—</b></div>
+        <div class="hud-cell"><span>−10dB BW</span><b class="num" id="tbBW">—</b></div>
+        <div class="hud-cell"><span>Z</span><b class="num" id="tbZ">—</b></div>
+        <div class="hud-cell"><span>Zone</span><b id="tbZone">—</b></div>
+        <div class="hud-cell hidden" id="tbRefWrap"><span>ΔRef</span><b class="num" id="tbRef">—</b></div>
+      </div>
+      <canvas id="cvTest"></canvas>
+    </div>
+
+    <div class="scorecard-grid" id="testScorecard"></div>
+
+    <!-- LoRa / LTE Link-Budget & Range Estimator -->
+    <div class="card link-card" id="linkBudgetCard">
+      <div class="card-hd">
+        <div class="hd-left">
+          <span class="card-title">LoRa / LTE Link-Budget &amp; Range Estimator <button type="button" class="help-q" data-help="link_budget" title="Help: Link-Budget Estimator">?</button></span>
+          <span class="card-meta" id="lbMeta">Uses active S11 mismatch + coax loss</span>
+        </div>
+      </div>
+      <div class="link-ctrls">
+        <label class="cb-label">Radio Preset<select id="lbPreset"></select></label>
+        <label class="cb-label">Environment<select id="lbEnv"></select></label>
+        <label class="cb-label">Coax / Pigtail Loss (dB)<input id="lbCoaxLoss" type="number" value="0.5" min="0" max="30" step="0.1"></label>
+      </div>
+      <div class="link-kpis">
+        <div class="kpi-card"><span>Ideal 50 Ω Range</span><b class="num" id="lbIdealKm">—</b></div>
+        <div class="kpi-card"><span>Measured Range</span><b class="num" id="lbActualKm">—</b></div>
+        <div class="kpi-card"><span>Range Lost</span><b class="num" id="lbLost">—</b></div>
+        <div class="kpi-card"><span>Effective MCL</span><b class="num" id="lbMcl">—</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: FULL SCAN -->
+  <section class="view" id="view-scan" data-view="scan">
+    <div class="view-head">
+      <div>
+        <h1>Full Spectrum Explorer <button type="button" class="help-q" data-help="full_scan" title="Help: Full Spectrum Explorer">?</button></h1>
+        <p class="view-sub">Sweeps <code>0.5 MHz – 4.4 GHz</code> with log-spaced segments. Click any IoT band or drag across a dip to open in <b>Tune</b>.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn btn-sm" id="btnCopyOV">Copy Image</button>
+        <button type="button" class="btn btn-sm" id="btnSaveOV">Save PNG…</button>
+        <button type="button" class="btn btn-primary" id="btnFullScan">Scan Full Range</button>
+      </div>
+    </div>
+
+    <div class="band-strip" id="scanBandChips"></div>
+
+    <div class="card chart-card tall">
+      <div class="card-hd">
+        <div class="card-title">Return Loss (S11) — Full Spectrum</div>
+        <span class="card-meta" id="ovMeta">Ready — click Scan Full Range</span>
+      </div>
+      <canvas id="cvOV"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">Detected Dips (Click to Zoom &amp; Tune)</div>
+        <span class="card-meta" id="ovDipMeta">—</span>
+      </div>
+      <div class="dip-chips" id="ovDips">
+        <span class="muted-empty">Run a Full Scan to discover antenna resonances across all bands.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: TUNE & SMITH -->
+  <section class="view" id="view-tune" data-view="tune">
+    <div class="control-bar card">
+      <div class="cb-group"><label class="cb-label">Preset<select id="preset"></select></label></div>
+      <div class="cb-group">
+        <div class="seg" id="modeToggle">
+          <button type="button" data-mode="ss" class="active">Start / Stop</button>
+          <button type="button" data-mode="cs">Center / Span</button>
+        </div>
+      </div>
+      <div class="cb-group pair" id="rowSS">
+        <label class="cb-label">Start (MHz)<input id="start" type="number" step="any" min="0.05"></label>
+        <label class="cb-label">Stop (MHz)<input id="stop" type="number" step="any" min="0.05"></label>
+      </div>
+      <div class="cb-group pair hidden" id="rowCS">
+        <label class="cb-label">Center (MHz)<input id="center" type="number" step="any" min="0.05"></label>
+        <label class="cb-label">Span (MHz)<input id="span" type="number" step="any" min="0.1"></label>
+      </div>
+      <div class="cb-group pair-sm">
+        <label class="cb-label">Points<input id="points" type="number" min="3" max="2000" step="1"></label>
+        <label class="cb-label">Spacing<select id="spacing"><option value="lin">Linear</option><option value="log">Log</option></select></label>
+        <label class="cb-label">Avg<select id="tuneAvg"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      </div>
+      <div class="cb-group cb-end">
+        <button type="button" class="btn btn-sm" id="btnRef">Pin Ref</button>
+        <button type="button" class="btn btn-sm hidden" id="btnClearRef">Clear Ref</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnTuneSweep">Sweep Detail</button>
+      </div>
+    </div>
+
+    <!-- Port Extension / Pigtail De-Embedding + Time-Domain Gate -->
+    <div class="port-ext-bar card">
+      <span class="pb-title">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="6" height="8" rx="1.2"/><rect x="15" y="8" width="6" height="8" rx="1.2"/><path d="M9 12h6"/><path d="M12 9.5v5"/></svg>
+        Port Extension <button type="button" class="help-q" data-help="port_ext" title="Help: Port Extension">?</button>
+      </span>
+      <input id="portExtSlider" class="pe-slider" type="range" min="0" max="1500" step="1" value="0" title="Electrical delay (ps)">
+      <label class="cb-label">Delay (ps)<input id="portExtPs" type="number" min="0" max="20000" step="1" value="0"></label>
+      <label class="cb-label">Cable Vf
+        <select id="portExtVf">
+          <option value="0.70">0.70 RG316/u.FL</option>
+          <option value="0.66">0.66 RG174/RG58</option>
+          <option value="0.83">0.83 LMR-195</option>
+          <option value="1.00">1.00 Air</option>
+        </select>
+      </label>
+      <span class="pb-mm num" id="portExtMm">0.0 mm</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-sm" id="btnPortExtAuto">Auto-Fit Open</button>
+      <button type="button" class="btn btn-sm btn-primary" id="btnPortExtApply">Save to Cal</button>
+      <button type="button" class="btn btn-sm" id="btnPortExtReset">0 ps</button>
+    </div>
+
+    <div class="dsp-bar card">
+      <label><input type="checkbox" id="tdGateOn"> Time-Domain Gate <button type="button" class="help-q" data-help="td_gate" title="Help: Time-Domain Gating">?</button></label>
+      <label>Keep 0 to <input id="tdGateStop" type="number" value="0.45" min="0.1" max="10" step="0.05"> m</label>
+      <span class="card-meta num" id="tdGateMeta">Off — keeps all bench reflections</span>
+      <div class="spacer"></div>
+      <label>Denoise
+        <select id="tuneDenoise" class="avg-sel">
+          <option value="auto">Auto (&gt;1.5G)</option>
+          <option value="strong">Strong</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <button type="button" class="help-q" data-help="denoise" title="Help: Complex Adaptive Denoising">?</button>
+    </div>
+
+    <div class="tune-grid">
+      <div class="card chart-card main-tune">
+        <div class="card-hd">
+          <div><span class="card-title">Return Loss &amp; VSWR</span><span class="card-meta" id="rlMeta">—</span></div>
+          <div class="hd-btns">
+            <button type="button" class="btn btn-xs" id="btnCopyRL">Copy Image</button>
+            <button type="button" class="btn btn-xs" id="btnSaveRL">Save PNG…</button>
+          </div>
+        </div>
+        <div class="marker-hud" id="markerBar">
+          <div class="hud-cell"><span>Freq</span><b class="num" id="mbFreq">—</b></div>
+          <div class="hud-cell"><span>S11</span><b class="num" id="mbS11">—</b></div>
+          <div class="hud-cell"><span>VSWR</span><b class="num" id="mbVSWR">—</b></div>
+          <div class="hud-cell"><span>|Γ|</span><b class="num" id="mbGamma">—</b></div>
+          <div class="hud-cell"><span>Mismatch</span><b class="num" id="mbMM">—</b></div>
+          <div class="hud-cell"><span>Range</span><b class="num" id="mbRange">—</b></div>
+          <div class="hud-cell"><span>Z</span><b class="num" id="mbZ">—</b></div>
+          <div class="hud-cell hidden" id="mbRefWrap"><span>ΔRef</span><b class="num" id="mbRef">—</b></div>
+        </div>
+        <canvas id="cvRL"></canvas>
+      </div>
+
+      <div class="tune-side">
+        <div class="card target-card">
+          <div class="card-hd"><div class="card-title">Target Band Check</div></div>
+          <div class="card-body">
+            <label class="cb-label full">Band<select id="targetBand"></select></label>
+            <div class="target-verdict" id="targetResult">Pick a band and run a sweep.</div>
+          </div>
+        </div>
+        <div class="card res-card">
+          <div class="card-hd"><div class="card-title">Resonances <button type="button" class="help-q" data-help="vfit" title="Help: Vector Fitting &amp; Loaded Q">?</button></div><span class="card-meta" id="resMeta">—</span></div>
+          <div class="table-wrap" id="resonances"><div class="muted-empty">No sweep yet.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="imp-grid">
+      <div class="card chart-card smith-card">
+        <div class="card-hd">
+          <div><span class="card-title">Smith Chart (S11) <button type="button" class="help-q" data-help="tune_smith" title="Help: How to read Smith Chart">?</button></span><span class="card-meta" id="smithMeta">50 Ω normalized</span></div>
+          <div class="hd-btns">
+            <span class="pill" id="phasePill">phase —</span>
+            <button type="button" class="btn btn-xs" id="btnCopyImp">Copy Smith</button>
+            <button type="button" class="btn btn-xs" id="btnSaveImp">Save Smith…</button>
+          </div>
+        </div>
+        <canvas id="cvSmith"></canvas>
+      </div>
+
+      <div class="imp-right">
+        <div class="card match-card">
+          <div class="card-hd"><div class="card-title">Matching Network Simulator (50 Ω) <button type="button" class="help-q" data-help="match_sim" title="Help: Matching Network &amp; Band Optimizer">?</button></div><span class="card-meta num" id="matchFreq">—</span></div>
+          <div class="match-ctrls">
+            <label class="mc-ctl">Topology
+              <select id="matchTopo"><option value="l">L-Net</option><option value="pi">Pi-Net</option></select>
+            </label>
+            <label class="mc-ctl">Series
+              <select id="matchSeries"><option value="ideal">Ideal</option><option value="e12">E12</option><option value="e24">E24</option></select>
+            </label>
+            <label class="mc-ctl">Q
+              <select id="matchQ"><option value="1.5">Q=1.5</option><option value="2" selected>Q=2</option><option value="3">Q=3</option><option value="5">Q=5</option></select>
+            </label>
+            <label class="mc-chk"><input type="checkbox" id="matchLossy"> Lossy Q</label>
+            <button type="button" class="btn btn-xs" id="btnMatchOpt" title="Optimize E12/E24 values across the full sweep span">Optimize Band</button>
+          </div>
+          <div class="card-body" id="matchBox"><div class="muted-empty">Needs coherent phase at the marker.</div></div>
+        </div>
+        <div class="card chart-card half"><div class="card-hd"><div class="card-title">Reflection &amp; Mismatch Loss</div><span class="card-meta">|Γ| / dB</span></div><canvas id="cvZ"></canvas></div>
+        <div class="card chart-card half">
+          <div class="card-hd">
+            <div class="card-title"><span id="rxCardTitle">Impedance (R / X)</span> <button type="button" class="help-q" data-help="group_delay" title="Help: R/X &amp; Group Delay">?</button></div>
+            <div class="seg seg-xs" id="rxModeToggle">
+              <button type="button" data-rx="rx" class="active">R / X</button>
+              <button type="button" data-rx="gd">Group Delay</button>
+            </div>
+          </div>
+          <canvas id="cvRX"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: TDR & S21 -->
+  <section class="view" id="view-tools" data-view="tools">
+    <div class="view-head">
+      <div>
+        <h1>TDR &amp; Port 2 S21 <button type="button" class="help-q" data-help="tdr" title="Help: TDR &amp; Port 2 S21">?</button></h1>
+        <p class="view-sub">Windowed-IFFT distance-to-fault and S21 filter / attenuator measurements.</p>
+      </div>
+      <div class="seg" id="toolsSwitcher">
+        <button type="button" data-tools="tdr" class="active">TDR / DTF</button>
+        <button type="button" data-tools="s21">Port 2 S21</button>
+      </div>
+    </div>
+
+    <!-- Sub-view 1: TDR -->
+    <div id="tools-tdr" class="tools-sub">
+      <div class="control-bar card tools-bar">
+        <div class="cb-group"><label class="cb-label">Coax Preset<select id="tdrVf"></select></label></div>
+        <div class="cb-group"><label class="cb-label">Window
+          <select id="tdrWin"><option value="hann">Hann</option><option value="blackman">Blackman</option><option value="rect">Rect</option></select>
+        </label></div>
+        <div class="cb-group"><span class="pb-span-note num">50 MHz – 4.4 GHz · 401 pts linear</span></div>
+        <div class="cb-group"><label class="cb-label">Max Distance
+          <select id="tdrMaxM"><option value="0">Auto</option><option value="5">5 m</option><option value="15">15 m</option><option value="30">30 m</option></select>
+        </label></div>
+        <div class="cb-group cb-end">
+          <button type="button" class="btn btn-sm" id="btnTdrCopy">Copy Image</button>
+          <button type="button" class="btn btn-sm" id="btnTdrSave">Save PNG…</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnTdrSweep">Run TDR Sweep</button>
+        </div>
+      </div>
+      <div class="card chart-card tall">
+        <div class="card-hd"><div class="card-title">Distance-to-Fault (Windowed IFFT)</div><span class="card-meta" id="tdrMeta">Ready — click Run TDR Sweep</span></div>
+        <canvas id="cvTDR"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-title">Peak Faults</div><span class="card-meta" id="tdrPeakMeta">—</span></div>
+        <div class="table-wrap" id="tdrPeaks"><div class="muted-empty">Run a TDR sweep to locate opens, shorts and impedance steps along the coax.</div></div>
+      </div>
+    </div>
+
+    <!-- Sub-view 2: S21 -->
+    <div id="tools-s21" class="tools-sub hidden">
+      <div class="control-bar card tools-bar">
+        <div class="cb-group"><label class="cb-label">Preset
+          <select id="s21Preset">
+            <option value="coax">Coax / Pigtail 50M–4.4G</option>
+            <option value="cosite">Co-Site LoRa ↔ LTE (700M–2.7G)</option>
+            <option value="saw915">915M SAW Filter</option>
+            <option value="f433">433M Filter</option>
+            <option value="f24">2.4G Filter</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label></div>
+        <div class="cb-group pair-sm" id="s21CustomRow">
+          <label class="cb-label">Start (MHz)<input id="s21Start" type="number" value="50" min="0.05" step="any"></label>
+          <label class="cb-label">Stop (MHz)<input id="s21Stop" type="number" value="4400" min="0.05" step="any"></label>
+          <label class="cb-label">Pts<input id="s21Points" type="number" value="401" min="3" max="2000" step="1"></label>
+          <label class="cb-label">Space<select id="s21Spacing"><option value="lin">Lin</option><option value="log">Log</option></select></label>
+        </div>
+        <div class="cb-group">
+          <button type="button" class="btn btn-sm" id="btnThruCal">Calibrate THRU (CH0→CH1)</button>
+          <span class="pill" id="thruCalPill">THRU: not calibrated</span>
+          <button type="button" class="help-q" data-help="s21" title="Help: Port 2 S21 &amp; THRU Cal">?</button>
+        </div>
+        <div class="cb-group"><label class="mc-chk"><input type="checkbox" id="s21ShowS11"> Show S11</label></div>
+        <div class="cb-group cb-end">
+          <button type="button" class="btn btn-sm" id="btnS21Copy">Copy Image</button>
+          <button type="button" class="btn btn-sm" id="btnS21Save">Save PNG…</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnS21Sweep">Run S21 Sweep</button>
+        </div>
+      </div>
+      <div class="card chart-card tall">
+        <div class="card-hd"><div class="card-title">Port 2 Transmission (S21)</div><span class="card-meta" id="s21Meta">Ready — connect CH0→CH1 and run</span></div>
+        <canvas id="cvS21"></canvas>
+      </div>
+      <div class="kpi-grid s21-kpis">
+        <div class="kpi-card"><span>Min Loss</span><b class="num" id="s21MinLoss">—</b></div>
+        <div class="kpi-card"><span>−3 dB BW</span><b class="num" id="s21BW3dB">—</b></div>
+        <div class="kpi-card"><span>Stopband Rejection</span><b class="num" id="s21Rej">—</b></div>
+        <div class="kpi-card"><span>S21 @ Marker</span><b class="num" id="s21MarkerLoss">—</b></div>
+      </div>
+
+      <!-- Co-Site Antenna Isolation & Desense -->
+      <div class="card cosite-card" id="cositeCard">
+        <div class="card-hd">
+          <div class="hd-left">
+            <span class="card-title">Co-Site Antenna Isolation &amp; Desense <button type="button" class="help-q" data-help="cosite" title="Help: Co-Site Isolation">?</button></span>
+            <span class="card-meta">Plug Aggressor (LTE) on CH0 &amp; Victim (LoRa/GPS) on CH1</span>
+          </div>
+        </div>
+        <div class="link-ctrls">
+          <label class="cb-label">Victim Band<select id="cositeVictim"></select></label>
+          <label class="cb-label">Aggressor TX (dBm)<input id="cositeTxDbm" type="number" value="23" min="0" max="40" step="1"></label>
+          <div class="cosite-verdict" id="cositeVerdict">Run an S21 sweep covering the victim band to evaluate isolation.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: BATCH QC -->
+  <section class="view" id="view-qc" data-view="qc">
+    <div class="qc-top card">
+      <div class="qc-top-row">
+        <label class="cb-label">Spec Template<select id="qcTemplate"></select></label>
+        <div class="qc-custom hidden" id="qcCustomRow">
+          <label class="cb-label">Start (MHz)<input id="qcCustomStart" type="number" value="900" min="0.05" step="any"></label>
+          <label class="cb-label">Stop (MHz)<input id="qcCustomStop" type="number" value="940" min="0.05" step="any"></label>
+          <label class="cb-label">Threshold (dB)<input id="qcCustomThresh" type="number" value="-10" step="0.5"></label>
+        </div>
+        <label class="cb-label">Serial<input id="qcSerialInput" type="text" value="AS923-001" maxlength="40"></label>
+        <div class="spacer"></div>
+        <button type="button" class="btn btn-sm btn-primary" id="btnQcRun">Test Next Unit (Space)</button>
+        <button type="button" class="btn btn-sm" id="btnQcGolden">Pin Golden</button>
+        <button type="button" class="btn btn-sm" id="btnQcExport">Export Batch CSV…</button>
+        <button type="button" class="btn btn-sm" id="btnQcClear">Clear Log</button>
+        <button type="button" class="help-q" data-help="batch_qc" title="Help: Batch QC &amp; ±2σ Golden Tunnel">?</button>
+      </div>
+    </div>
+
+    <div class="qc-banner-row">
+      <div class="qc-banner card" id="qcBanner">
+        <span class="qc-badge" id="qcBannerBadge">READY</span>
+        <div class="qc-banner-copy">
+          <b id="qcBannerTitle">Select a template and test the next unit</b>
+          <span id="qcBannerText">Pass/fail is evaluated automatically from the in-band S11 (Space = test next unit).</span>
+        </div>
+      </div>
+      <div class="kpi-grid qc-kpis">
+        <div class="kpi-card"><span>Tested</span><b class="num" id="qcKpiTested">0</b></div>
+        <div class="kpi-card"><span>Passed</span><b class="num" id="qcKpiPassed">0</b></div>
+        <div class="kpi-card"><span>Failed</span><b class="num" id="qcKpiFailed">0</b></div>
+        <div class="kpi-card"><span>Yield</span><b class="num" id="qcKpiYield">—</b></div>
+      </div>
+    </div>
+
+    <div class="qc-grid">
+      <div class="card chart-card qc-chart">
+        <div class="card-hd"><div class="card-title">Live Unit Trace vs Spec Bands</div><span class="card-meta" id="qcChartMeta">—</span></div>
+        <canvas id="cvQC"></canvas>
+      </div>
+      <div class="card qc-log-card">
+        <div class="card-hd"><div class="card-title">Batch Log</div><span class="card-meta" id="qcLogMeta">0 units</span></div>
+        <div class="table-wrap" id="qcLogTable"><div class="muted-empty">No units tested yet. Click <b>Test Next Unit</b> (Space).</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 6: COMPARE & EXPORT -->
+  <section class="view" id="view-compare" data-view="compare">
+    <div class="view-head">
+      <div>
+        <h1>Compare &amp; Export <button type="button" class="help-q" data-help="compare" title="Help: Compare &amp; Export">?</button></h1>
+        <p class="view-sub">Overlay up to 4 named snapshots, copy graphs to clipboard, or save with the OS file picker.</p>
+      </div>
+      <div class="head-actions">
+        <button type="button" class="btn btn-sm" id="btnAddSnap2">+ Save Current Trace</button>
+        <button type="button" class="btn btn-sm" id="btnCopyCMP">Copy Chart</button>
+        <button type="button" class="btn btn-sm" id="btnSaveCMP">Save PNG…</button>
+      </div>
+    </div>
+
+    <div class="card chart-card cmp-chart">
+      <div class="card-hd"><div class="card-title">Trace Comparison Overlay (S11)</div><span class="card-meta" id="cmpMeta">Save snapshots to compare</span></div>
+      <canvas id="cvCMP"></canvas>
+    </div>
+
+    <div class="cmp-bottom">
+      <div class="card">
+        <div class="card-hd"><div class="card-title">Saved Snapshots</div><button type="button" class="btn btn-xs" id="btnClearSnaps">Clear All</button></div>
+        <div class="table-wrap" id="snapTable"><div class="muted-empty">No snapshots yet. Click <b>+ Snapshot</b> (or press <code>S</code>).</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-title">Export Active Detail Trace</div></div>
+        <div class="card-body export-grid">
+          <button type="button" class="btn" id="expCopyPNG">Copy Charts to Clipboard</button>
+          <button type="button" class="btn btn-primary" id="expSavePNG">Save Report PNG…</button>
+          <button type="button" class="btn" id="expS1P">Save Touchstone .s1p…</button>
+          <button type="button" class="btn" id="expS2P">Save Touchstone .s2p…</button>
+          <button type="button" class="btn" id="expCSV">Save CSV Table…</button>
+          <p class="export-note">Save buttons open your OS "Save As" picker so you choose the folder and filename.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- LIVE SWEEPING / CALCULATING MODAL -->
+<div class="modal-backdrop hidden" id="sweepModal" role="dialog" aria-modal="true" aria-labelledby="swTitle">
+  <div class="modal modal-sweep">
+    <div class="modal-hd">
+      <div class="sw-head-left">
+        <span class="sw-pulse-dot"></span>
+        <div>
+          <h2 id="swTitle">Sweeping Spectrum…</h2>
+          <p class="modal-sub" id="swSpan">0.5 MHz – 4.4 GHz</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-xs" id="btnSweepMin" title="Hide popup and watch live on main chart">Watch on Graph</button>
+    </div>
+    <div class="modal-body sw-body">
+      <div class="sw-top-row">
+        <div class="sw-ring-wrap">
+          <svg class="sw-ring" width="84" height="84" viewBox="0 0 84 84">
+            <circle class="sw-ring-bg" cx="42" cy="42" r="34" fill="none" stroke-width="6"/>
+            <circle class="sw-ring-fg" id="swRingProg" cx="42" cy="42" r="34" fill="none" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+          <div class="sw-pct num" id="swPct">0%</div>
+        </div>
+        <div class="sw-stats">
+          <div class="sw-stat">
+            <span>Current Stimulus</span>
+            <b class="num" id="swFreq">Initializing…</b>
+          </div>
+          <div class="sw-stat">
+            <span>Sample Progress</span>
+            <b class="num" id="swPts">0 / 0 pts</b>
+          </div>
+        </div>
+      </div>
+      <div class="sw-spark-wrap">
+        <canvas id="cvSweepMini"></canvas>
+      </div>
+      <div class="sw-tip" id="swTip">S11 ≤ −10 dB means 90%+ of RF energy radiates cleanly.</div>
+    </div>
+    <div class="modal-ft">
+      <span class="sw-foot-note">NanoVNA V2 USB Stream</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-danger" id="btnSweepCancel">Cancel Sweep</button>
+    </div>
+  </div>
+</div>
+
+<!-- MYSTERY ANTENNA IDENTIFIED MODAL (ONLY SHOWN ON MYSTERY MODE) -->
+<div class="modal-backdrop hidden" id="mysteryModal" role="dialog" aria-modal="true" aria-labelledby="mysTitle">
+  <div class="modal modal-mystery">
+    <div class="modal-hd">
+      <div class="mys-hd-left">
+        <div class="mys-emblem" id="mysIconWrap"></div>
+        <div>
+          <div class="mys-badge-row">
+            <span class="mys-badge" id="mysBadge">IDENTIFIED</span>
+          </div>
+          <h2 id="mysTitle">Antenna Identified</h2>
+          <p class="modal-sub" id="mysSub">Full-range scan complete</p>
+        </div>
+      </div>
+      <button type="button" class="modal-close" id="mysCloseX" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body mys-body">
+      <div class="mys-kpis">
+        <div class="mys-kpi"><span>Primary Dip</span><b class="num" id="mysFreq">—</b></div>
+        <div class="mys-kpi"><span>Return Loss</span><b class="num" id="mysS11">—</b></div>
+        <div class="mys-kpi"><span>VSWR / Radiated</span><b class="num" id="mysVSWR">—</b></div>
+      </div>
+      <div class="mys-list-hd">Top Resonances Found</div>
+      <div class="mys-dip-list" id="mysDipList"></div>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="mysCloseBtn">Inspect Full Graph</button>
+      <button type="button" class="btn" id="mysTeachBtn">Teach Antenna</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary hidden" id="mysOpenModeBtn">Open Band Studio →</button>
+    </div>
+  </div>
+</div>
+
+<!-- MASTER CALIBRATION WIZARD MODAL -->
+<div class="modal-backdrop hidden" id="calModal" role="dialog" aria-modal="true" aria-labelledby="calModalTitle">
+  <div class="modal">
+    <div class="modal-hd">
+      <div>
+        <h2 id="calModalTitle">SOL Calibration Wizard <button type="button" class="help-q" data-help="cal" title="Help: SOL Calibration">?</button></h2>
+        <p class="modal-sub">One-process Master Cal covers every band with narrowband precision</p>
+      </div>
+      <button type="button" class="modal-close" id="calClose" aria-label="Close">×</button>
+    </div>
+    <div class="wizard-steps" id="wizSteps">
+      <div class="wiz-step active" data-step="0"><span>1</span> Setup</div>
+      <div class="wiz-step" data-step="1"><span>2</span> Open</div>
+      <div class="wiz-step" data-step="2"><span>3</span> Short</div>
+      <div class="wiz-step" data-step="3"><span>4</span> Load</div>
+      <div class="wiz-step" data-step="4"><span>5</span> Verify</div>
+    </div>
+    <div class="modal-body" id="wizBody"></div>
+    <div class="wiz-progress hidden" id="wizProgressWrap">
+      <div class="wiz-progress-bar"><div class="wiz-progress-fill" id="wizProgressFill"></div></div>
+      <span id="wizProgressText">Sweeping…</span>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="wizBack">Back</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="wizNext">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- CALIBRATION HEALTH CHECK MODAL -->
+<div class="modal-backdrop hidden" id="calHealthModal" role="dialog" aria-modal="true" aria-labelledby="calHealthTitle">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <div>
+        <h2 id="calHealthTitle">Calibration Health Check</h2>
+        <p class="modal-sub">1-second 50 Ω load floor verification</p>
+      </div>
+      <button type="button" class="modal-close" id="calHealthClose" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="wiz-status" style="margin-top:0;">
+        <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.2c0 4.4-2.9 7.4-7 8.8-4.1-1.4-7-4.4-7-8.8V6l7-3z"/></svg>
+        <span>Attach <b>50 Ω Load</b> to <b>Port 1 (CH0)</b>, then click <b>Run 1s Check</b>.</span>
+      </div>
+      <div class="wiz-status" id="calHealthResult" style="display:none;"></div>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="calHealthCloseBtn">Close</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="btnRunCalHealth">Run 1s Check</button>
+    </div>
+  </div>
+</div>
+
+<!-- SNAPSHOT MODAL -->
+<div class="modal-backdrop hidden" id="snapModal" role="dialog" aria-modal="true">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <div><h2>Save Snapshot</h2><p class="modal-sub">Pin the current trace into Compare</p></div>
+      <button type="button" class="modal-close" id="snapClose">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="cb-label full">Label<input id="snapNameInput" type="text" placeholder="e.g. LTE Blade, Bare 433 whip…" maxlength="48"></label>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="snapCancel">Cancel</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="snapSave">Save Snapshot</button>
+    </div>
+  </div>
+</div>
+
+<!-- VNA LCD MODAL -->
+<div class="modal-backdrop hidden" id="lcdModal" role="dialog" aria-modal="true" aria-labelledby="lcdTitle">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <div>
+        <h2 id="lcdTitle">NanoVNA Live Screen</h2>
+        <p class="modal-sub" id="lcdMeta">Framebuffer capture via USB (0xEE)</p>
+      </div>
+      <button type="button" class="modal-close" id="lcdClose">×</button>
+    </div>
+    <div class="modal-body lcd-body">
+      <img id="lcdImg" alt="NanoVNA V2 Screen">
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="lcdSave">Save PNG…</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="lcdRefresh">Refresh Screen</button>
+    </div>
+  </div>
+</div>
+
+<!-- HELP / MANUAL MODAL -->
+<div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+  <div class="modal modal-help">
+    <div class="modal-hd">
+      <div>
+        <h2 id="helpModalTitle">VNA Lab Manual</h2>
+        <p class="modal-sub" id="helpModalPort">Port 1 (CH0)</p>
+      </div>
+      <button type="button" class="modal-close" id="helpCloseX" aria-label="Close">×</button>
+    </div>
+    <div class="help-layout">
+      <div class="help-side">
+        <div class="help-search-wrap">
+          <input id="helpSearch" type="search" placeholder="Search manuals (Kalman, Smith, LoRa…)">
+        </div>
+        <div class="help-nav" id="helpTopicNav"></div>
+      </div>
+      <div class="help-body" id="helpModalBody"></div>
+    </div>
+    <div class="modal-ft">
+      <span class="card-meta">VNA Lab v1.0.0 · by <a href="https://github.com/RobieElliz" target="_blank" rel="noopener" style="color:var(--brand);text-decoration:none;font-weight:600;">Robie Elliz Tizon</a> · Press <b>?</b> or <b>F1</b> anytime</span>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="helpCloseBtn">Got It</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEACH ANTENNA / SAVE FINGERPRINT MODAL -->
+<div class="modal-backdrop hidden" id="fpSaveModal" role="dialog" aria-modal="true">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <div><h2>Teach VNA Lab This Antenna</h2><p class="modal-sub">Save a 128-point S11 + group-delay fingerprint</p></div>
+      <button type="button" class="modal-close" id="fpSaveClose">×</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <label class="cb-label full">Antenna Name<input id="fpNameInput" type="text" placeholder="e.g. RAK 915 Fiberglass, PH LTE Blade…" maxlength="48"></label>
+      <label class="cb-label full">Category
+        <select id="fpCatSelect">
+          <option value="lora">LoRa / Sub-GHz</option>
+          <option value="lte">LTE / Cellular</option>
+          <option value="wifi">Wi-Fi / BLE 2.4G</option>
+          <option value="gnss">GNSS / GPS</option>
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      <label class="cb-label full">Notes (optional)<input id="fpNotesInput" type="text" placeholder="e.g. 5 dBi SMA-M, 19 cm whip" maxlength="64"></label>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn" id="fpSaveCancel">Cancel</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" id="fpSaveBtn">Save Fingerprint</button>
+    </div>
+  </div>
+</div>
+
+<!-- FINGERPRINT LIBRARY MODAL -->
+<div class="modal-backdrop hidden" id="fpLibModal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-hd">
+      <div><h2>Saved Antenna Fingerprints <button type="button" class="help-q" data-help="fingerprints" title="Help: Fingerprints">?</button></h2><p class="modal-sub">Matched automatically during Mystery Antenna Auto-Identify</p></div>
+      <button type="button" class="modal-close" id="fpLibClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="table-wrap" id="fpLibTable"><div class="muted-empty">No fingerprints saved yet.</div></div>
+    </div>
+    <div class="modal-ft">
+      <button type="button" class="btn btn-primary" id="fpLibCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="icons.js"></script>
+<script src="rf-math.js"></script>
+<script src="charts.js"></script>
+<script src="qc.js"></script>
+<script src="export.js"></script>
+<script src="cal-wizard.js"></script>
+<script src="help.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

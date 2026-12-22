@@ -1,0 +1,14 @@
+# Local calibration & device state (keep private to your hardware)
+cal/
+last-port.txt
+
+# Build outputs & compiled binaries (shipped via Releases / zip)
+dist/
+vnalab.exe
+vnalab-macos-arm64
+vnalab-macos-x64
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log
