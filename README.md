@@ -19,8 +19,8 @@ No Python runtime. No installers. No drivers. No internet required.
 ### Live Tune, Smith Chart, Time-Domain Gate & Pi/L Matching Simulator
 ![VNA Lab Tune and Smith Chart](docs/screenshots/03-tune-smith.png)
 
-### TDR / Distance-to-Fault & Port 2 S21 Co-Site Isolation
-![VNA Lab TDR and Port 2 S21](docs/screenshots/04-tdr-s21.png)
+### Full Spectrum Explorer (0.5 MHz – 4.4 GHz)
+![VNA Lab Full Spectrum Explorer](docs/screenshots/04-full-scan.png)
 
 ### Built-In Searchable `(?)` Plain-English Bench Manuals
 ![VNA Lab Built-In Manual](docs/screenshots/05-help-manual.png)
