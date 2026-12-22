@@ -1,6 +1,6 @@
 'use strict';
 
-/* VNA Lab v1.0.0 — Author: Robie Elliz Tizon (https://github.com/RobieElliz) — Ubiquiti UniFi Light Workbench */
+/* VNA Lab v1.0.0 - Author: Robie Elliz Tizon (https://github.com/RobieElliz) - Clean Light Workbench */
 
 const RF_TIPS = [
   'S11 ≤ −10 dB means 90%+ of your transmitter power is radiating into the air.',

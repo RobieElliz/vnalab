@@ -7,7 +7,7 @@ All notable changes to **VNA Lab** by [RobieElliz (Robie Elliz Tizon)](https://g
 Official first full release of **VNA Lab — NanoVNA V2 Companion & RF Antenna Workbench**.
 
 ### Highlights
-- **Ubiquiti UniFi Light Workbench UI:** Clean light-only interface with 7 single-row workspace tabs (`Home`, `Antenna Test`, `Full Scan`, `Tune & Smith`, `TDR & S21`, `Batch QC`, `Compare & Export`), crisp 1.5px SVG iconography, live sweeping progress modal with mini S11 sparkline, and zero external frontend dependencies.
+- **Clean Light Workbench UI:** Clean light-only interface with 7 single-row workspace tabs (`Home`, `Antenna Test`, `Full Scan`, `Tune & Smith`, `TDR & S21`, `Batch QC`, `Compare & Export`), crisp 1.5px SVG iconography, live sweeping progress modal with mini S11 sparkline, and zero external frontend dependencies.
 - **Antenna Band Studios & Auto-Classifier:**
   - Color-coded `S11` trace (`≤ −10 dB` green, `−6..−10 dB` amber, `> −6 dB` red) with exact threshold crossings.
   - Built-in band studios for **PH LTE** (`B28, B5, B8, B3, B1, B40, B41`), **LoRa / Sub-GHz** (`All LoRa`, `AS923 / PH`, `EU868`, `US915`, `433`), **Wi-Fi / BLE 2.4 GHz**, and **GNSS L1**.

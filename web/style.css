@@ -1,4 +1,4 @@
-/* VNA Lab v1.0.0 — Author: Robie Elliz Tizon (https://github.com/RobieElliz) — Ubiquiti UniFi Light Engineering Workbench */
+/* VNA Lab v1.0.0 - Author: Robie Elliz Tizon (https://github.com/RobieElliz) - Clean Light Engineering Workbench */
 :root {
   color-scheme: light;
   --canvas: #F6F7F9;
@@ -97,7 +97,7 @@ kbd {
 .dot.err { background: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16); }
 @keyframes pulseDot { 0%, 100% { box-shadow: 0 0 0 2px rgba(13,158,98,.22); } 50% { box-shadow: 0 0 0 5px rgba(13,158,98,.05); } }
 
-/* ---------- Buttons (UniFi flat architectural) ---------- */
+/* ---------- Buttons (flat architectural) ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   background: var(--surface); color: var(--ink);
@@ -200,7 +200,7 @@ kbd {
 .chart-card.half { height: 200px; }
 .chart-card.cmp-chart { height: 370px; }
 
-/* ---------- Home (Ubiquiti UniFi Workbench) ---------- */
+/* ---------- Home (RF Workbench) ---------- */
 .hw-bar {
   flex-direction: row; align-items: center; gap: 16px; padding: 10px 16px; flex-wrap: wrap;
 }
